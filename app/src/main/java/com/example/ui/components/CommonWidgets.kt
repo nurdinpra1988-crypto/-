@@ -56,12 +56,23 @@ fun SchoolHeaderBar(
   onOpenSettings: () -> Unit,
   onOpenSheet: () -> Unit,
   modifier: Modifier = Modifier,
+  headerTitle: String? = null,
+  showSheetButton: Boolean = true,
+  isThaiMode: Boolean = false,
 ) {
   val dateBadge = remember { ThaiDateUtils.headerBadge() }
   val headerGradient =
-    Brush.horizontalGradient(
-      colors = listOf(Color(0xFF065F46), Color(0xFF047857)),
-    )
+    if (isThaiMode) {
+      Brush.horizontalGradient(
+        colors = listOf(Color(0xFF0C4A6E), Color(0xFF0369A1)),
+      )
+    } else {
+      Brush.horizontalGradient(
+        colors = listOf(Color(0xFF065F46), Color(0xFF047857)),
+      )
+    }
+  val subtitleTint = if (isThaiMode) Color(0xFFBAE6FD) else Color(0xFFA7F3D0)
+  val badgeBg = if (isThaiMode) Color(0xFF082F49).copy(alpha = 0.55f) else Color(0xFF022C22).copy(alpha = 0.5f)
 
   Box(
     modifier =
@@ -94,7 +105,7 @@ fun SchoolHeaderBar(
         Spacer(modifier = Modifier.width(12.dp))
         Column {
           Text(
-            text = stringResource(R.string.app_header_title),
+            text = headerTitle ?: stringResource(R.string.app_header_title),
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
             fontWeight = FontWeight.Bold,
@@ -105,12 +116,12 @@ fun SchoolHeaderBar(
             Text(
               text = stringResource(R.string.school_subtitle),
               style = MaterialTheme.typography.labelMedium,
-              color = Color(0xFFA7F3D0),
+              color = subtitleTint,
               maxLines = 1,
             )
             Spacer(modifier = Modifier.width(8.dp))
             Surface(
-              color = Color(0xFF022C22).copy(alpha = 0.5f),
+              color = badgeBg,
               shape = RoundedCornerShape(6.dp),
             ) {
               Text(
@@ -125,16 +136,18 @@ fun SchoolHeaderBar(
       }
 
       Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(
-          onClick = onOpenSheet,
-          modifier = Modifier.testTag("open_sheet_button"),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.GridOn,
-            contentDescription = sheetButtonLabel,
-            tint = Color(0xFFA7F3D0),
-            modifier = Modifier.size(22.dp),
-          )
+        if (showSheetButton) {
+          IconButton(
+            onClick = onOpenSheet,
+            modifier = Modifier.testTag("open_sheet_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.GridOn,
+              contentDescription = sheetButtonLabel,
+              tint = subtitleTint,
+              modifier = Modifier.size(22.dp),
+            )
+          }
         }
         IconButton(
           onClick = onOpenSettings,

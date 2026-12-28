@@ -46,6 +46,8 @@ fun ApiSetupDialog(
   canDismiss: Boolean,
   onSave: (String) -> Boolean,
   onDismiss: () -> Unit,
+  userEmail: String? = null,
+  onSignOut: (() -> Unit)? = null,
 ) {
   val context = LocalContext.current
   var urlText by remember(initialUrl) { mutableStateOf(initialUrl) }
@@ -148,6 +150,39 @@ fun ApiSetupDialog(
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(10.dp),
           )
+        }
+        if (onSignOut != null) {
+          Spacer(modifier = Modifier.height(10.dp))
+          Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = userEmail?.takeIf { it.isNotBlank() } ?: "เข้าสู่ระบบแล้ว",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+              )
+              TextButton(
+                onClick = {
+                  onDismiss()
+                  onSignOut()
+                },
+                modifier = Modifier.testTag("sign_out_button"),
+              ) {
+                Text(
+                  text = "ออกจากระบบ",
+                  style = MaterialTheme.typography.labelMedium,
+                  color = MaterialTheme.colorScheme.error,
+                )
+              }
+            }
+          }
         }
       }
     },

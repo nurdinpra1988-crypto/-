@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateIso(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidReadingRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.room is string && data.room.size() >= 1 && data.room.size() <= 60 &&
+             data.homeRoom is string && data.homeRoom.size() >= 1 && data.homeRoom.size() <= 60 &&
+             isValidDateIso(data.date) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+             data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+             data.page is int && data.page >= 1 && data.page <= 1000 &&
+             data.passed is bool &&
+             data.sheetSynced is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGoalRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.room is string && data.room.size() >= 1 && data.room.size() <= 60 &&
+             isValidDateIso(data.date) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+             data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 80 &&
+             data.passed is bool &&
+             data.sheetSynced is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPremiumRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidDateIso(data.date) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+             data.surahNo is int && data.surahNo >= 1 && data.surahNo <= 114 &&
+             data.ayah is int && data.ayah >= 1 && data.ayah <= 300 &&
+             data.done is bool &&
+             data.sheetSynced is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidThaiReadingRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.room is string && data.room.size() >= 1 && data.room.size() <= 60 &&
+             isValidDateIso(data.date) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+             data.bookType is string &&
+             data.bookType in ['เล่ม 1', 'เล่ม 2', 'เล่ม 3', 'เล่ม 4', 'หนังสือ'] &&
+             data.page is int &&
+             ((data.bookType == 'หนังสือ' && data.page >= 1 && data.page <= 200) ||
+              (data.bookType != 'หนังสือ' && data.page >= 1 && data.page <= 45)) &&
+             data.passed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/reading_records/{recordId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(recordId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'room', 'homeRoom', 'date', 'studentName',
+                         'type', 'page', 'passed', 'sheetSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'room', 'homeRoom', 'date', 'studentName',
+                         'type', 'page', 'passed', 'sheetSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidReadingRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidReadingRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'room', 'homeRoom', 'date', 'studentName',
+                         'type', 'page', 'passed', 'sheetSynced', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/goal_records/{recordId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(recordId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'room', 'date', 'studentName',
+                         'itemId', 'passed', 'sheetSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'room', 'date', 'studentName',
+                         'itemId', 'passed', 'sheetSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidGoalRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidGoalRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'room', 'date', 'studentName', 'itemId',
+                         'passed', 'sheetSynced', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/premium_records/{recordId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(recordId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'date', 'studentName', 'surahNo',
+                         'ayah', 'done', 'sheetSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'date', 'studentName', 'surahNo',
+                         'ayah', 'done', 'sheetSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPremiumRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidPremiumRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'date', 'studentName', 'surahNo', 'ayah',
+                         'done', 'sheetSynced', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/thai_reading_records/{recordId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(recordId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'room', 'date', 'studentName',
+                         'bookType', 'page', 'passed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'room', 'date', 'studentName',
+                         'bookType', 'page', 'passed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidThaiReadingRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidThaiReadingRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'room', 'date', 'studentName', 'bookType',
+                         'page', 'passed', 'updatedAt'
+                       ]);
+    }
+  }
+}

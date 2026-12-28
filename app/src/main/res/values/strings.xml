@@ -96,4 +96,18 @@
     <string name="portfolio_view_month">รายเดือน</string>
     <string name="portfolio_goals_section">เป้าหมายอิสลามศึกษา</string>
     <string name="portfolio_empty_prompt">ค้นหาชื่อนักเรียนเพื่อดูประวัติพัฒนาการและพิมพ์รายงาน PDF</string>
+
+    <!-- Thai Reading Module -->
+    <string name="module_quran">อัลกุรอาน</string>
+    <string name="module_thai">ภาษาไทย</string>
+    <string name="thai_header_title">บันทึกการอ่านภาษาไทย</string>
+    <string name="thai_subtab_record">บันทึก</string>
+    <string name="thai_subtab_summary">สรุปผล</string>
+    <string name="thai_book_label">เล่ม/หนังสือ</string>
+    <string name="thai_save_button">บันทึกการอ่านภาษาไทย</string>
+    <string name="thai_cloud_badge">บันทึกตรงเข้า Firebase • เร็ว ไม่ค้าง</string>
+    <string name="thai_select_room_prompt">เลือกห้องเรียนเพื่อเริ่มบันทึกการอ่านภาษาไทย (เล่ม 1–4 และหนังสือ)</string>
+    <string name="thai_no_records">ยังไม่มีประวัติการอ่านภาษาไทย</string>
+    <string name="thai_history_title">ประวัติการอ่านภาษาไทย</string>
+    <string name="thai_all_rooms">ทุกห้องเรียน</string>
 </resources>

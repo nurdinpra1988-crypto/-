@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -239,6 +242,15 @@ fun RecordScreen(
                 color = if (uiState.isOfflineCache) RetroAmber else MaterialTheme.colorScheme.primary,
               )
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            CloudSyncStatusStrip(
+              pendingCount = uiState.pendingCloudCount,
+              totalCount = uiState.totalCloudRecords,
+              isSyncing = uiState.isSyncingPending,
+              cloudError = uiState.cloudError,
+              onRetrySync = { viewModel.syncPendingToSheet() },
+            )
           }
         }
       }
@@ -821,6 +833,102 @@ private fun ReadingStudentCard(
             text = stringResource(R.string.label_passed),
             style = MaterialTheme.typography.labelSmall,
             color = if (draft.passed) passedAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun CloudSyncStatusStrip(
+  pendingCount: Int,
+  totalCount: Int,
+  isSyncing: Boolean,
+  cloudError: String?,
+  onRetrySync: () -> Unit,
+) {
+  val dark = isSystemInDarkTheme()
+  val hasPending = pendingCount > 0
+  val hasError = !cloudError.isNullOrBlank()
+
+  val bgColor =
+    when {
+      hasError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
+      hasPending -> if (dark) JointOrangeContainerDark else JointOrangeContainer.copy(alpha = 0.72f)
+      else -> if (dark) PassedGreenContainerDark else PassedGreenContainer.copy(alpha = 0.75f)
+    }
+  val accentColor =
+    when {
+      hasError -> MaterialTheme.colorScheme.error
+      hasPending -> if (dark) Color(0xFFFDBA74) else JointOrange
+      else -> if (dark) Color(0xFF34D399) else PassedGreen
+    }
+  val labelText =
+    when {
+      hasError -> "คลาวด์ Firebase ขัดข้องชั่วคราว"
+      hasPending -> "บันทึกในคลาวด์แล้ว • รอซิงก์ชีต $pendingCount รายการ"
+      totalCount > 0 -> "คลาวด์ Firebase ซิงก์ครบ ($totalCount รายการ)"
+      else -> "คลาวด์ Firebase พร้อมใช้งาน"
+    }
+
+  Surface(
+    shape = RoundedCornerShape(10.dp),
+    color = bgColor,
+    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.3f)),
+    modifier = Modifier.fillMaxWidth().testTag("cloud_sync_status_card"),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+        Icon(
+          imageVector =
+            when {
+              hasError -> Icons.Rounded.ErrorOutline
+              hasPending -> Icons.Rounded.CloudQueue
+              else -> Icons.Rounded.CloudDone
+            },
+          contentDescription = null,
+          tint = accentColor,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+          text = labelText,
+          style = MaterialTheme.typography.labelMedium,
+          color = accentColor,
+          fontWeight = FontWeight.SemiBold,
+        )
+      }
+      if (hasPending) {
+        TextButton(
+          onClick = onRetrySync,
+          enabled = !isSyncing,
+          modifier = Modifier.testTag("sync_pending_sheet_button"),
+        ) {
+          if (isSyncing) {
+            CircularProgressIndicator(
+              modifier = Modifier.size(14.dp),
+              strokeWidth = 2.dp,
+              color = accentColor,
+            )
+          } else {
+            Icon(
+              imageVector = Icons.Rounded.Sync,
+              contentDescription = "ซิงก์รายการที่ค้างขึ้นชีต",
+              tint = accentColor,
+              modifier = Modifier.size(16.dp),
+            )
+          }
+          Spacer(modifier = Modifier.width(4.dp))
+          Text(
+            text = "ซิงก์ชีต",
+            style = MaterialTheme.typography.labelMedium,
+            color = accentColor,
+            fontWeight = FontWeight.Bold,
           )
         }
       }

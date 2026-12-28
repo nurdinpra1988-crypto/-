@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#065f46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="บันทึกการอ่าน">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>ระบบติดตามพัฒนาการการอ่านอัลกุรอาน/กีรออาตี และเป้าหมายอิสลามศึกษา</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Sarabun', sans-serif; -webkit-tap-highlight-color: transparent; }
+  .sticky-name { position: sticky; left: 0; z-index: 1; }
+  input, select, button { font-size: 16px; } /* ป้องกัน iOS ซูมอัตโนมัติ */
+  @media (min-width: 768px) { input, select, button { font-size: inherit; } }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    .no-print { display: none !important; }
+    .print-only { display: block !important; }
+    body { background: #fff !important; }
+    main { max-width: 100% !important; padding: 0 !important; }
+    #portfolioCard { box-shadow: none !important; border: none !important; padding: 0 !important; }
+    table, tr, td, th { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+<!-- หน้าตั้งค่า URL ของ Google Apps Script (แสดงครั้งแรกหรือเมื่อกดปุ่มตั้งค่า) -->
+<div id="apiSetupModal" class="hidden fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+    <h2 class="text-lg font-bold text-emerald-800 mb-2">⚙️ ตั้งค่าการเชื่อมต่อ Google Sheet</h2>
+    <p class="text-xs text-slate-600 mb-3">วาง URL ของ Web App จาก Google Apps Script (ที่ Deploy แบบ Everyone/ทุกคน) ระบบจะจำไว้ในเครื่องนี้ให้โดยอัตโนมัติ</p>
+    <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-3">
+    <div class="flex gap-2 justify-end">
+      <button onclick="closeApiModal()" class="px-4 py-2 rounded-lg text-sm bg-slate-100 hover:bg-slate-200 font-semibold">ยกเลิก</button>
+      <button onclick="saveApiUrl()" class="px-4 py-2 rounded-lg text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold">บันทึกและเชื่อมต่อ</button>
+    </div>
+  </div>
+</div>
+
+<header class="bg-emerald-800 text-white shadow-lg no-print">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-2">
+    <div class="flex items-center space-x-3 w-full md:w-auto">
+      <span class="text-3xl">📖</span>
+      <div class="flex-1">
+        <h1 class="text-base md:text-xl font-bold leading-tight">ระบบติดตามพัฒนาการการอ่านอัลกุรอาน/กีรออาตี</h1>
+        <p class="text-[11px] text-emerald-200">โรงเรียนบ้านจะแนะ &nbsp;|&nbsp; แอปบันทึกข้อมูล (Android / iOS / Windows)</p>
+      </div>
+    </div>
+    <div class="flex items-center space-x-2 w-full md:w-auto justify-end flex-wrap">
+      <button onclick="openApiModal()" class="bg-emerald-900/60 hover:bg-emerald-700 text-emerald-100 px-2.5 py-1.5 rounded-lg border border-emerald-600 text-xs font-semibold">⚙️ ตั้งค่า URL</button>
+      <button onclick="goToGoogleSheet()" class="bg-emerald-700 hover:bg-emerald-600 text-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-500 font-semibold text-xs">📊 <span id="sheetBtnLabel">เปิด Sheet</span></button>
+      <div class="text-right text-[11px] bg-emerald-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-700"><span id="currentYearBadge" class="font-semibold text-emerald-300">-</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="bg-white border-b border-slate-200 shadow-sm no-print sticky top-0 z-30">
+  <div class="max-w-6xl mx-auto px-2 flex overflow-x-auto space-x-1" id="navBar">
+    <button onclick="switchTab('recordTab')" id="btn-recordTab" class="tab-btn px-3 py-3 font-semibold text-xs md:text-sm border-b-2 border-emerald-600 text-emerald-700 whitespace-nowrap">✏️ บันทึกรายวัน</button>
+    <button onclick="switchTab('leaderboardTab')" id="btn-leaderboardTab" class="tab-btn px-3 py-3 font-semibold text-xs md:text-sm border-b-2 border-transparent text-slate-600 whitespace-nowrap">🏆 ยอดเยี่ยม</button>
+    <button onclick="switchTab('overviewTab')" id="btn-overviewTab" class="tab-btn px-3 py-3 font-semibold text-xs md:text-sm border-b-2 border-transparent text-slate-600 whitespace-nowrap">📊 ภาพรวม</button>
+    <button onclick="switchTab('portfolioTab')" id="btn-portfolioTab" class="tab-btn px-3 py-3 font-semibold text-xs md:text-sm border-b-2 border-transparent text-slate-600 whitespace-nowrap">📜 Portfolio</button>
+  </div>
+</nav>
+
+<main class="max-w-6xl mx-auto px-3 md:px-4 py-4 md:py-6 pb-20">
+
+<!-- ===== บันทึกรายวัน ===== -->
+<section id="recordTab" class="tab-content">
+  <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
+      <label class="font-bold text-sm whitespace-nowrap">เลือกชั้นเรียน:</label>
+      <div class="flex gap-2 w-full">
+        <select id="roomSelect" onchange="onRoomChange()" class="flex-1 md:w-56 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold"><option value="">-- เลือกห้องเรียน --</option></select>
+        <button id="newJointBtn" type="button" onclick="promptCreateJoint()" class="text-xs bg-orange-100 hover:bg-orange-200 text-orange-800 font-bold px-3 py-2 rounded-lg whitespace-nowrap">➕ ห้องร่วม</button>
+      </div>
+    </div>
+    <div class="flex flex-col items-start w-full md:w-auto">
+      <div class="flex items-center gap-2 w-full">
+        <label class="font-bold text-sm whitespace-nowrap">📅 วันที่:</label>
+        <input type="date" id="recordDate" onchange="onRecordDateChange()" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold">
+        <button type="button" onclick="resetRecordDate()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg font-semibold whitespace-nowrap">วันนี้</button>
+      </div>
+      <div id="recordDateLabel" class="text-[11px] font-semibold text-emerald-700 mt-1"></div>
+    </div>
+    <div id="saveStatus" class="text-xs font-semibold text-emerald-700 italic text-center md:text-left"></div>
+    <button onclick="submitForm()" class="w-full md:w-auto bg-emerald-600 active:bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-sm text-sm"><span id="saveBtnLabel">💾 บันทึกผลการอ่าน</span></button>
+  </div>
+
+  <div id="modeBar" class="hidden mb-4 flex gap-2 no-print">
+    <button id="mode-read" onclick="setMode('read')" class="flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold bg-emerald-600 text-white">📖 บันทึกการอ่าน</button>
+    <button id="mode-goal" onclick="setMode('goal')" class="flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold bg-slate-200 text-slate-700">🎯 เป้าหมาย</button>
+  </div>
+
+  <div id="jointBox" class="hidden bg-white p-4 rounded-xl shadow-sm border border-orange-200 mb-4">
+    <div class="font-bold text-sm text-orange-700 mb-1">👥 ห้องร่วม — เพิ่มนักเรียนจากห้องประจำชั้น</div>
+    <div id="jointHint" class="text-xs text-slate-500 mb-2"></div>
+    <div class="flex flex-col md:flex-row gap-2 md:items-center">
+      <select id="jointAddRoom" onchange="onJointRoomChange()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold md:w-40"></select>
+      <select id="jointAddStudent" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+      <div class="flex gap-2">
+        <button onclick="addJointStudent()" class="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-bold px-4 py-2 rounded-lg text-sm">➕ เพิ่ม</button>
+        <button onclick="addJointAll()" class="flex-1 bg-orange-100 hover:bg-orange-200 text-orange-800 font-bold px-4 py-2 rounded-lg text-sm">➕ ทั้งห้อง</button>
+      </div>
+    </div>
+    <div id="jointManage" class="hidden flex gap-2 mt-2">
+      <button onclick="promptRenameJoint()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold">✏️ เปลี่ยนชื่อห้องร่วม</button>
+      <button onclick="promptDeleteJoint()" class="text-xs bg-red-50 hover:bg-red-100 text-red-700 px-3 py-1.5 rounded-lg font-semibold">🗑️ ลบห้องร่วมนี้</button>
+    </div>
+  </div>
+
+  <div id="readPanel">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+      <table class="w-full text-left text-sm min-w-[540px]">
+        <thead class="bg-slate-800 text-white text-xs"><tr>
+          <th class="py-3 px-2 w-10 text-center">ที่</th><th class="py-3 px-3">ชื่อ - นามสกุล</th>
+          <th class="py-3 px-2 w-36">ประเภท</th><th class="py-3 px-2 w-36 text-center">หน้า / ผ่าน</th></tr></thead>
+        <tbody id="studentTableBody" class="divide-y divide-slate-200"><tr><td colspan="4" class="text-center py-8 text-slate-400">กรุณาเลือกห้องเรียนเพื่อลงบันทึกข้อมูล</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="goalPanel" class="hidden">
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4 flex flex-col md:flex-row md:items-center gap-3">
+      <label class="font-bold text-sm whitespace-nowrap">🎯 เลือกเป้าหมาย:</label>
+      <select id="goalSelect" onchange="renderGoalTable()" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold"></select>
+      <div id="goalInfo" class="text-xs text-slate-500"></div>
+    </div>
+    <div id="goalNote" class="text-xs text-sky-700 mb-2"></div>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+      <table class="text-left text-xs"><thead id="goalHead" class="bg-slate-800 text-white"></thead>
+        <tbody id="goalBody" class="divide-y divide-slate-200"></tbody></table>
+    </div>
+  </div>
+
+  <div id="premiumPanel" class="hidden">
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-purple-200 mb-4">
+      <div class="font-bold text-sm text-purple-800 mb-1">⭐ ชั้นเรียนท่องพรีเมียม — เพิ่มนักเรียน</div>
+      <div class="text-xs text-slate-500 mb-2">เป้าหมาย: อัน-นาส → อัน-นะบะอ์ (37 สูเราะฮฺ)</div>
+      <div class="flex flex-col md:flex-row gap-2 md:items-center">
+        <select id="premAddRoom" onchange="onPremRoomChange()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold md:w-40"></select>
+        <select id="premAddStudent" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+        <button onclick="addPremiumStudent()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-4 py-2 rounded-lg text-sm">➕ เพิ่มเข้าชั้นพรีเมียม</button>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+      <table class="w-full text-left text-sm min-w-[600px]">
+        <thead class="bg-purple-900 text-white text-xs"><tr>
+          <th class="py-3 px-2 w-10 text-center">ที่</th><th class="py-3 px-3">ชื่อ - นามสกุล</th><th class="py-3 px-2 w-48">ซูเราะห์</th>
+          <th class="py-3 px-2 w-24 text-center">อายัต</th><th class="py-3 px-2 w-20 text-center">จบ</th><th class="py-3 px-2 w-10"></th></tr></thead>
+        <tbody id="premiumBody" class="divide-y divide-slate-200"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Top Readers ===== -->
+<section id="leaderboardTab" class="tab-content hidden">
+  <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-base md:text-lg font-bold">🏆 นักเรียนยอดเยี่ยม (Top Readers)</h2>
+      <button onclick="loadLeaderboard()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold">🔄 อัปเดต</button>
+    </div>
+    <div id="leaderboardContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+  </div>
+</section>
+
+<!-- ===== ภาพรวมโรงเรียน ===== -->
+<section id="overviewTab" class="tab-content hidden">
+  <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex gap-2">
+      <button id="ov-read" onclick="setOverview('read')" class="px-3 py-2 rounded-lg text-xs md:text-sm font-bold bg-emerald-600 text-white">📖 การอ่าน</button>
+      <button id="ov-goal" onclick="setOverview('goal')" class="px-3 py-2 rounded-lg text-xs md:text-sm font-bold bg-slate-200 text-slate-700">🎯 เป้าหมาย</button>
+    </div>
+    <div class="flex gap-2 items-center flex-wrap">
+      <button onclick="openOverallSheet()" class="text-xs bg-slate-800 text-white px-3 py-2 rounded-lg font-semibold">📊 ชีตรวม</button>
+      <button onclick="loadSchoolOverview()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg font-semibold">🔄 อัปเดต</button>
+    </div>
+  </div>
+  <div id="statsContainer" class="space-y-4"></div>
+</section>
+
+<!-- ===== Portfolio ===== -->
+<section id="portfolioTab" class="tab-content hidden">
+  <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-4 no-print">
+    <h2 class="text-base font-bold mb-3">🔍 ค้นหา Portfolio รายบุคคล</h2>
+    <div class="flex gap-2">
+      <input type="text" id="searchStudentName" placeholder="พิมพ์ชื่อ-นามสกุลนักเรียน..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+      <button onclick="searchPortfolio()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg font-semibold text-sm">ค้นหา</button>
+    </div>
+  </div>
+  <div id="portfolioCard" class="hidden bg-white p-5 md:p-8 rounded-xl shadow-sm border border-slate-200">
+    <div class="print-only hidden text-center border-b-2 border-emerald-800 pb-3 mb-4">
+      <div class="text-lg font-bold">โรงเรียนบ้านจะแนะ</div>
+      <div class="text-base font-semibold text-slate-700">รายงานพัฒนาการการอ่าน (Portfolio รายบุคคล)</div>
+      <div id="pfPrintDate" class="text-xs text-slate-500 mt-1"></div>
+    </div>
+    <div class="flex justify-between items-start border-b pb-4 mb-5">
+      <div><h1 id="pfName" class="text-xl md:text-2xl font-bold text-emerald-900"></h1><p id="pfRoom" class="text-xs md:text-sm text-slate-500"></p></div>
+      <button onclick="window.print()" class="no-print bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-semibold">🖨️ พิมพ์</button>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5 text-center">
+      <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-100"><span class="text-[11px] text-emerald-600 font-bold">ระดับล่าสุด</span><div id="pfLevel" class="text-sm md:text-lg font-bold text-emerald-900 mt-1">-</div></div>
+      <div class="bg-blue-50 p-3 rounded-xl border border-blue-100"><span class="text-[11px] text-blue-600 font-bold">จำนวนครั้ง</span><div id="pfSessions" class="text-sm md:text-lg font-bold text-blue-900 mt-1">0 ครั้ง</div></div>
+      <div class="bg-purple-50 p-3 rounded-xl border border-purple-100"><span class="text-[11px] text-purple-600 font-bold">% ก้าวหน้า</span><div id="pfProgress" class="text-sm md:text-lg font-bold text-purple-900 mt-1">0%</div></div>
+      <div class="bg-sky-50 p-3 rounded-xl border border-sky-100"><span class="text-[11px] text-sky-600 font-bold">เป้าหมาย</span><div id="pfGoalPct" class="text-sm md:text-lg font-bold text-sky-900 mt-1">-</div></div>
+    </div>
+    <div class="flex flex-wrap gap-2 mb-3 no-print">
+      <button onclick="setPortfolioView('all')" id="pfview-all" class="pfview-btn text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white">📜 ทั้งหมด</button>
+      <button onclick="setPortfolioView('year')" id="pfview-year" class="pfview-btn text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600">🗓️ รายปี</button>
+      <button onclick="setPortfolioView('month')" id="pfview-month" class="pfview-btn text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600">📅 รายเดือน</button>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs border border-slate-200"><thead class="bg-slate-100 font-bold"><tr id="pfTableHeadRow"></tr></thead><tbody id="pfHistoryBody"></tbody></table>
+    </div>
+    <div id="pfGoalBox" class="mt-6 hidden">
+      <h3 class="font-bold text-sm text-slate-700 mb-2">🎯 เป้าหมายอิสลามศึกษา <span id="pfGoalYear" class="font-normal text-slate-400"></span></h3>
+      <table class="w-full text-left text-xs border border-slate-200">
+        <thead class="bg-slate-100 font-bold"><tr><th class="p-2 border">หมวด</th><th class="p-2 border text-center">ผ่านแล้ว</th><th class="p-2 border text-center">ทั้งหมด</th></tr></thead>
+        <tbody id="pfGoalBody"></tbody></table>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+// ลงทะเบียน Service Worker สำหรับ PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').catch(function() {});
+  });
+}
+
+// ===== การเชื่อมต่อ API (แทน google.script.run) =====
+var DEFAULT_API_URL = ''; // สามารถวาง URL Web App ไว้ตรงนี้ได้ หรือตั้งค่าผ่านปุ่มในแอป
+var API_URL = localStorage.getItem('quran_tracker_api_url') || DEFAULT_API_URL;
+
+function openApiModal() {
+  document.getElementById('apiUrlInput').value = API_URL;
+  document.getElementById('apiSetupModal').classList.remove('hidden');
+}
+function closeApiModal() {
+  document.getElementById('apiSetupModal').classList.add('hidden');
+}
+function saveApiUrl() {
+  var u = document.getElementById('apiUrlInput').value.trim();
+  if (!u || u.indexOf('script.google.com') < 0) {
+    return alert('กรุณาวาง URL ของ Google Apps Script Web App ที่ถูกต้อง');
+  }
+  API_URL = u;
+  localStorage.setItem('quran_tracker_api_url', u);
+  closeApiModal();
+  initApp();
+}
+
+function callApi(action, params) {
+  if (!API_URL) {
+    openApiModal();
+    return Promise.reject(new Error('ยังไม่ได้ตั้งค่า URL'));
+  }
+  return fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: action, params: params || [] })
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(j) {
+    if (!j.success) throw new Error(j.error || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
+    return j.data;
+  });
+}
+
+// ===== ตัวแปรหลัก =====
+var ROOMS_DATA = {}, ROOM_ORDER = [], JOINT_ORDER = [], CUSTOM_JOINT = [], SURAHS_DATA = [];
+var PREMIUM_ROOM = 'ท่องพรีเมียม';
+var currentStudents = [], lastPortfolioData = null, mode = 'read', isPremium = false;
+var READING_TYPE_OPTIONS = ['พยัญชนะ','กีรออาตี1','กีรออาตี2','กีรออาตี3','กีรออาตี4','กีรออาตี5','อัลกุรอาน','คอตัม1','คอตัม2','คอตัม3','คอตัม4','คอตัม5'];
+var LEVEL_PAGES_JS = {'พยัญชนะ':30,'กีรออาตี1':44,'กีรออาตี2':44,'กีรออาตี3':44,'กีรออาตี4':44,'กีรออาตี5':44,'อัลกุรอาน':604,'คอตัม1':604,'คอตัม2':604,'คอตัม3':604,'คอตัม4':604,'คอตัม5':604};
+var jointHome = {}, jointCand = {};
+var MTH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function $(id) { return document.getElementById(id); }
+function esc(t) { return String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function errMsg(e) { return (e && e.message) || e || ''; }
+function isJoint(r) { return JOINT_ORDER.indexOf(r) >= 0; }
+
+function initApp() {
+  updateDateBadge();
+  initRecordDate();
+  if (!API_URL) { openApiModal(); return; }
+  setStatus('⏳ กำลังโหลดข้อมูลโรงเรียน...');
+  callApi('init', []).then(function(data) {
+    ROOMS_DATA = data.rooms || {};
+    ROOM_ORDER = data.roomOrder || [];
+    JOINT_ORDER = data.jointOrder || [];
+    CUSTOM_JOINT = data.customJoint || [];
+    SURAHS_DATA = data.surahs || [];
+    localStorage.setItem('quran_tracker_init_cache', JSON.stringify(data));
+    populateRooms(ROOM_ORDER);
+    setStatus('✅ พร้อมใช้งาน', 2000);
+  }).catch(function(e) {
+    var cached = localStorage.getItem('quran_tracker_init_cache');
+    if (cached) {
+      var data = JSON.parse(cached);
+      ROOMS_DATA = data.rooms || {};
+      ROOM_ORDER = data.roomOrder || [];
+      JOINT_ORDER = data.jointOrder || [];
+      CUSTOM_JOINT = data.customJoint || [];
+      SURAHS_DATA = data.surahs || [];
+      populateRooms(ROOM_ORDER);
+      setStatus('⚠️ ใช้งานข้อมูลแคช (ออฟไลน์)', 4000);
+    } else {
+      setStatus('❌ โหลดไม่สำเร็จ: ' + errMsg(e));
+    }
+  });
+}
+window.onload = initApp;
+
+function updateDateBadge() {
+  var n = new Date(), by = n.getFullYear() + 543, ay = n.getMonth() < 4 ? by - 1 : by;
+  $('currentYearBadge').innerText = n.getDate() + ' ' + MTH[n.getMonth()] + ' ' + String(by % 100).padStart(2,'0') + ' (ปี ' + String(ay % 100).padStart(2,'0') + ')';
+}
+function _p2(n) { return (n < 10 ? '0' : '') + n; }
+function todayStr() { var d = new Date(); return d.getFullYear() + '-' + _p2(d.getMonth() + 1) + '-' + _p2(d.getDate()); }
+function getRecordDate() { var el = $('recordDate'); return el && el.value ? el.value : todayStr(); }
+function formatThaiDateLabel(str) {
+  var p = str.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+  var DAYS = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+  return 'วัน' + DAYS[d.getDay()] + 'ที่ ' + d.getDate() + ' ' + MTH[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+}
+function initRecordDate() { var el = $('recordDate'); el.max = todayStr(); el.value = todayStr(); onRecordDateChange(true); }
+function resetRecordDate() { $('recordDate').value = todayStr(); onRecordDateChange(); }
+function onRecordDateChange(silent) {
+  var el = $('recordDate'), lbl = $('recordDateLabel');
+  if (!el.value) el.value = todayStr();
+  if (el.value > todayStr()) { alert('ไม่สามารถบันทึกล่วงหน้าได้'); el.value = todayStr(); }
+  var isToday = el.value === todayStr(), d = new Date(el.value + 'T00:00:00');
+  var txt = (isToday ? 'วันนี้ — ' : '⏪ ย้อนหลัง — ') + formatThaiDateLabel(el.value);
+  if (d.getDay() === 0 || d.getDay() === 6) txt += ' (วันหยุด)';
+  lbl.innerText = txt;
+  lbl.className = 'text-[11px] font-semibold mt-1 ' + (isToday ? 'text-emerald-700' : 'text-amber-700');
+  var room = $('roomSelect').value;
+  if (!silent && mode === 'goal' && !isPremium && room && !isJoint(room)) loadGoalData();
+}
+
+function goToGoogleSheet() {
+  var room = $('roomSelect').value;
+  var p = !room ? callApi('getSpreadsheetUrl', [])
+    : (mode === 'goal' && !isPremium && !isJoint(room)) ? callApi('getGoalSheetUrl', [room, getRecordDate()])
+    : callApi('getSheetUrl', [room, getRecordDate()]);
+  p.then(function(u) { if (u) window.open(u, '_blank'); else alert('ไม่สามารถดึง URL ของ Google Sheet ได้'); })
+   .catch(function(e) { alert(errMsg(e)); });
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.tab-content').forEach(function(e) { e.classList.add('hidden'); });
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('border-emerald-600','text-emerald-700'); b.classList.add('border-transparent','text-slate-600'); });
+  $(id).classList.remove('hidden');
+  $('btn-' + id).classList.add('border-emerald-600','text-emerald-700');
+  if (id === 'leaderboardTab') loadLeaderboard();
+  if (id === 'overviewTab') loadSchoolOverview();
+}
+
+function populateRooms(rooms) {
+  var sel = $('roomSelect');
+  var prev = sel.value;
+  sel.innerHTML = '<option value="">-- เลือกห้องเรียน --</option>';
+  function add(v, t) { var o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+  (rooms || []).forEach(function(r) { add(r, r); });
+  JOINT_ORDER.forEach(function(r) { add(r, '👥 ' + r); });
+  add(PREMIUM_ROOM, '⭐ ' + PREMIUM_ROOM);
+  if (prev) sel.value = prev;
+}
+
+function showPanel(name) {
+  $('readPanel').classList.toggle('hidden', name !== 'read');
+  $('goalPanel').classList.toggle('hidden', name !== 'goal');
+  $('premiumPanel').classList.toggle('hidden', name !== 'premium');
+  $('saveBtnLabel').innerText = name === 'goal' ? '💾 บันทึกเป้าหมาย' : (name === 'premium' ? '💾 บันทึกการท่องพรีเมียม' : '💾 บันทึกผลการอ่าน');
+  $('sheetBtnLabel').innerText = name === 'goal' ? 'ชีตเป้าหมาย' : (name === 'premium' ? 'ชีตพรีเมียม' : 'เปิด Sheet');
+}
+
+function onRoomChange() {
+  var room = $('roomSelect').value, bar = $('modeBar');
+  $('saveStatus').innerText = '';
+  isPremium = room === PREMIUM_ROOM;
+  $('jointBox').classList.add('hidden');
+  $('jointManage').classList.add('hidden');
+  if (!room) {
+    bar.classList.add('hidden'); showPanel('read');
+    $('studentTableBody').innerHTML = '<tr><td colspan="4" class="text-center py-8 text-slate-400">กรุณาเลือกห้องเรียนเพื่อลงบันทึกข้อมูล</td></tr>';
+    return;
+  }
+  if (isPremium) { bar.classList.add('hidden'); showPanel('premium'); loadPremium(); return; }
+  bar.classList.toggle('hidden', isJoint(room));
+  if (isJoint(room)) {
+    $('jointBox').classList.remove('hidden');
+    $('jointManage').classList.toggle('hidden', CUSTOM_JOINT.indexOf(room) < 0);
+    setMode('read');
+    loadJoint(room);
+    return;
+  }
+  loadClassStudents();
+  setMode(mode === 'goal' ? 'goal' : 'read');
+}
+
+function setMode(m) {
+  mode = m;
+  $('mode-read').className = 'flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold ' + (m === 'read' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700');
+  $('mode-goal').className = 'flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold ' + (m === 'goal' ? 'bg-sky-600 text-white' : 'bg-slate-200 text-slate-700');
+  showPanel(m);
+  if (m === 'goal') loadGoalData();
+}
+
+function normalizeRoomKey(r) { return String(r || '').trim().replace('-', '/'); }
+function getStudentsOf(room) {
+  var norm = normalizeRoomKey(room), s = ROOMS_DATA[room] || ROOMS_DATA[norm];
+  if (!s) { Object.keys(ROOMS_DATA).forEach(function(k) { if (!s && normalizeRoomKey(k) === norm) s = ROOMS_DATA[k]; }); }
+  return s;
+}
+
+function loadClassStudents() {
+  var room = $('roomSelect').value, tbody = $('studentTableBody');
+  if (!room) return;
+  var students = getStudentsOf(room);
+  if (students && students.length) { currentStudents = students; renderStudentRows(students, room); return; }
+  tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-emerald-700 font-semibold italic">⏳ กำลังโหลดรายชื่อ...</td></tr>';
+  callApi('getStudentsByRoom', [room]).then(function(f) {
+    if (f && f.length) { ROOMS_DATA[room] = f; currentStudents = f; renderStudentRows(f, room); }
+    else tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-slate-400">ไม่พบรายชื่อนักเรียน</td></tr>';
+  }).catch(function(e) { tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-red-500">' + esc(errMsg(e)) + '</td></tr>'; });
+}
+
+function typeFor(room) {
+  var g = String(room).split('/')[0];
+  if (g.indexOf('อ.') === 0) return 'พยัญชนะ';
+  var m = /^ป\.([1-5])$/.exec(g);
+  return m ? 'กีรออาตี' + m[1] : 'อัลกุรอาน';
+}
+function onTypeChange(idx) {
+  var t = $('type_' + idx), p = $('page_' + idx);
+  if (!t || !p) return;
+  var mx = LEVEL_PAGES_JS[t.value] || '';
+  p.max = mx; p.placeholder = '1-' + mx;
+}
+function renderStudentRows(students, room) {
+  var tbody = $('studentTableBody'); tbody.innerHTML = '';
+  var opts = READING_TYPE_OPTIONS.map(function(t) { return '<option value="' + t + '">' + t + '</option>'; }).join('');
+  var joint = isJoint(room);
+  students.forEach(function(name, idx) {
+    var home = joint ? jointHome[name] : room;
+    var tr = document.createElement('tr');
+    tr.id = 'row_' + idx; tr.className = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50';
+    tr.innerHTML =
+      '<td class="py-2.5 px-2 text-center text-slate-500 text-xs font-semibold">' + (idx + 1) + '</td>' +
+      '<td class="py-2.5 px-3 font-semibold text-slate-700">' + esc(name) +
+        (joint ? ' <span class="text-[10px] font-normal text-orange-600">(' + esc(home) + ')</span> <button onclick="removeJointStudent(' + idx + ')" class="text-slate-300 hover:text-red-600 text-xs">🗑️</button>' : '') +
+        '<div id="hint_' + idx + '" class="text-[10px] font-normal text-slate-400 mt-0.5">กำลังโหลด...</div></td>' +
+      '<td class="py-2 px-2"><select id="type_' + idx + '" onchange="onTypeChange(' + idx + ')" class="w-full bg-slate-100 border border-slate-300 rounded px-1.5 py-1.5 text-xs font-semibold">' + opts + '</select></td>' +
+      '<td class="py-2 px-2"><div class="flex items-center justify-center gap-2">' +
+        '<input type="number" id="page_' + idx + '" min="1" step="1" placeholder="หน้า" class="w-16 text-center border border-slate-300 rounded px-1 py-1.5 text-xs font-bold">' +
+        '<label class="flex items-center gap-1 text-[11px] font-semibold text-slate-500 cursor-pointer"><input type="checkbox" id="pass_' + idx + '" class="w-4 h-4 accent-emerald-600"> ผ่าน</label></div></td>';
+    tbody.appendChild(tr);
+    $('type_' + idx).value = typeFor(home);
+    onTypeChange(idx);
+  });
+  loadHints(room, students, true);
+}
+
+function loadHints(room, students, applyType) {
+  callApi('getLatestByRoom', [room]).then(function(map) {
+    students.forEach(function(name, idx) {
+      var h = $('hint_' + idx), row = $('row_' + idx);
+      if (!h) return;
+      var rd = map && map[name] ? map[name].reading : null;
+      if (!rd) { h.textContent = 'ยังไม่เคยบันทึก'; return; }
+      h.innerHTML = 'ล่าสุด: ' + esc(rd.type) + ' หน้า ' + rd.page + ' (' + rd.ts + ')' + (rd.passed ? ' <span class="bg-emerald-600 text-white px-1 py-0.5 rounded font-bold">✓ ผ่าน</span>' : '');
+      h.classList.remove('text-slate-400'); h.classList.add('text-emerald-600');
+      if (rd.passed && row) row.classList.add('bg-emerald-50');
+      if (applyType) { var t = $('type_' + idx); if (t) { t.value = rd.type; onTypeChange(idx); } }
+    });
+  }).catch(function() { students.forEach(function(n, i) { var h = $('hint_' + i); if (h) h.textContent = ''; }); });
+}
+
+// ===== ห้องร่วม =====
+function loadJoint(room) {
+  var tbody = $('studentTableBody');
+  tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-orange-700 font-semibold italic">⏳ กำลังโหลด...</td></tr>';
+  callApi('getJointData', [room]).then(function(res) {
+    if ($('roomSelect').value !== room) return;
+    if (!res || !res.success) { tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-red-500">' + esc(res && res.error) + '</td></tr>'; return; }
+    jointCand = res.candidates || {}; jointHome = {};
+    currentStudents = res.roster.map(function(x) { jointHome[x.name] = x.room; return x.name; });
+    $('jointHint').innerText = res.hint || '';
+    var rooms = ROOM_ORDER.filter(function(r) { return jointCand[r]; });
+    $('jointAddRoom').innerHTML = rooms.map(function(r) { return '<option value="' + esc(r) + '">' + esc(r) + ' (' + jointCand[r].length + ')</option>'; }).join('');
+    onJointRoomChange();
+    if (!currentStudents.length) tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-slate-400">ยังไม่มีนักเรียนในห้องร่วมนี้</td></tr>';
+    else renderStudentRows(currentStudents, room);
+  }).catch(function(e) { tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-red-500">' + esc(errMsg(e)) + '</td></tr>'; });
+}
+function onJointRoomChange() {
+  var list = jointCand[$('jointAddRoom').value] || [];
+  $('jointAddStudent').innerHTML = list.map(function(n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+}
+function addJointStudent() {
+  var jr = $('roomSelect').value, home = $('jointAddRoom').value, name = $('jointAddStudent').value;
+  if (!home || !name) return alert('กรุณาเลือกห้องและนักเรียน');
+  callApi('addJointStudent', [jr, home, name]).then(function(r) { if (r && r.success) loadJoint(jr); else alert((r && r.error) || 'เพิ่มไม่สำเร็จ'); });
+}
+function addJointAll() {
+  var jr = $('roomSelect').value, home = $('jointAddRoom').value;
+  if (!home || !confirm('เพิ่มนักเรียนทั้งหมดของ ' + home + ' เข้า ' + jr + ' ?')) return;
+  callApi('addJointRoomAll', [jr, home]).then(function(r) { if (r && r.success) loadJoint(jr); else alert((r && r.error) || 'เพิ่มไม่สำเร็จ'); });
+}
+function removeJointStudent(idx) {
+  var jr = $('roomSelect').value, name = currentStudents[idx];
+  if (!name || !confirm('นำ "' + name + '" ออกจาก ' + jr + ' ?')) return;
+  callApi('removeJointStudent', [jr, name]).then(function(r) { if (r && r.success) loadJoint(jr); else alert((r && r.error) || 'นำออกไม่สำเร็จ'); });
+}
+function promptCreateJoint() {
+  var nm = prompt('ตั้งชื่อห้องร่วมใหม่');
+  if (!nm || !nm.trim()) return;
+  callApi('createJointRoom', [nm]).then(function(r) {
+    if (!r || !r.success) return alert((r && r.error) || 'สร้างไม่สำเร็จ');
+    CUSTOM_JOINT.push(r.name); JOINT_ORDER.push(r.name); populateRooms(ROOM_ORDER);
+    $('roomSelect').value = r.name; onRoomChange();
+  });
+}
+function promptRenameJoint() {
+  var old = $('roomSelect').value, nm = prompt('ชื่อใหม่ของห้องร่วม', old);
+  if (!nm || !nm.trim() || nm.trim() === old) return;
+  callApi('renameJointRoom', [old, nm]).then(function(r) {
+    if (!r || !r.success) return alert((r && r.error) || 'เปลี่ยนชื่อไม่สำเร็จ');
+    var i = CUSTOM_JOINT.indexOf(old); if (i >= 0) CUSTOM_JOINT[i] = r.name;
+    var j = JOINT_ORDER.indexOf(old); if (j >= 0) JOINT_ORDER[j] = r.name;
+    populateRooms(ROOM_ORDER); $('roomSelect').value = r.name; onRoomChange();
+  });
+}
+function promptDeleteJoint() {
+  var old = $('roomSelect').value;
+  if (!confirm('ลบห้องร่วม "' + old + '" ?')) return;
+  callApi('deleteJointRoom', [old]).then(function(r) {
+    if (!r || !r.success) return alert((r && r.error) || 'ลบไม่สำเร็จ');
+    CUSTOM_JOINT = CUSTOM_JOINT.filter(function(x) { return x !== old; });
+    JOINT_ORDER = JOINT_ORDER.filter(function(x) { return x !== old; });
+    populateRooms(ROOM_ORDER); $('roomSelect').value = ''; onRoomChange();
+  });
+}
+
+// ===== เป้าหมาย =====
+var goalMenu = [], goalState = {}, goalEdits = {};
+function loadGoalData() {
+  var room = $('roomSelect').value;
+  if (!room || isPremium || isJoint(room)) return;
+  var body = $('goalBody'); $('goalHead').innerHTML = '';
+  body.innerHTML = '<tr><td class="text-center py-8 text-sky-700 font-semibold italic px-6">⏳ กำลังโหลดเป้าหมาย...</td></tr>';
+  callApi('getGoalData', [room, getRecordDate()]).then(function(res) {
+    if (!res || !res.success) { body.innerHTML = '<tr><td class="text-center py-8 text-red-500 px-6">' + esc(res && res.error) + '</td></tr>'; return; }
+    goalMenu = res.menu; goalState = res.state; goalEdits = {};
+    var sel = $('goalSelect'), prev = sel.value;
+    sel.innerHTML = goalMenu.map(function(m, i) { return '<option value="' + i + '">' + (i + 1) + '. ' + esc(m.title) + '</option>'; }).join('');
+    if (prev && sel.options.length > Number(prev)) sel.value = prev;
+    $('goalInfo').innerText = 'ชั้น ' + res.grade + ' | ปี ' + res.acYear;
+    renderGoalTable();
+  }).catch(function(e) { body.innerHTML = '<tr><td class="text-center py-8 text-red-500 px-6">' + esc(errMsg(e)) + '</td></tr>'; });
+}
+function curMenu() { return goalMenu[Number($('goalSelect').value) || 0]; }
+function goalChecked(si, item) {
+  var name = currentStudents[si], k = name + '||' + item;
+  return Object.prototype.hasOwnProperty.call(goalEdits, k) ? goalEdits[k] : !!(goalState[name] && goalState[name][item]);
+}
+function renderGoalTable() {
+  var m = curMenu(), head = $('goalHead'), body = $('goalBody');
+  if (!m) { head.innerHTML = ''; body.innerHTML = ''; return; }
+  $('goalNote').innerText = m.note || '';
+  var auto = !!m.auto;
+  var h = '<tr><th class="py-2 px-2 text-center w-8">ที่</th><th class="py-2 px-2 sticky-name bg-slate-800 min-w-[160px]">ชื่อ</th>';
+  m.items.forEach(function(it, ii) {
+    h += '<th class="py-2 px-2 text-center" style="min-width:68px"><div class="leading-tight mb-1">' + esc(it.label) + '</div>' +
+      (auto ? '' : '<input type="checkbox" onchange="goalToggleAll(' + ii + ',this.checked)" class="accent-emerald-400">') + '</th>';
+  });
+  head.innerHTML = h + '<th class="py-2 px-2 text-center">รวม</th></tr>';
+  var rows = '';
+  currentStudents.forEach(function(name, si) {
+    var cnt = 0, bg = si % 2 === 0 ? 'bg-white' : 'bg-slate-50';
+    var cells = m.items.map(function(it, ii) {
+      var on = goalChecked(si, it.id); if (on) cnt++;
+      return '<td class="py-2 px-2 text-center ' + (on ? 'bg-emerald-100' : '') + '"><input type="checkbox" id="g_' + si + '_' + ii + '" ' + (on ? 'checked ' : '') + (auto ? 'disabled ' : '') +
+        'class="w-5 h-5 accent-emerald-600" onchange="onGoalTick(' + si + ',' + ii + ',this.checked)"></td>';
+    }).join('');
+    rows += '<tr class="' + bg + '"><td class="py-2 px-2 text-center text-slate-500">' + (si + 1) + '</td><td class="py-2 px-2 font-semibold sticky-name ' + bg + '">' + esc(name) + '</td>' + cells +
+      '<td class="py-2 px-2 text-center font-bold text-emerald-700" id="gcnt_' + si + '">' + cnt + '/' + m.items.length + '</td></tr>';
+  });
+  body.innerHTML = rows;
+}
+function onGoalTick(si, ii, checked) {
+  var m = curMenu(), name = currentStudents[si];
+  goalEdits[name + '||' + m.items[ii].id] = checked;
+  var cb = $('g_' + si + '_' + ii);
+  if (cb && cb.parentNode) cb.parentNode.className = 'py-2 px-2 text-center ' + (checked ? 'bg-emerald-100' : '');
+  var cnt = 0; m.items.forEach(function(it) { if (goalChecked(si, it.id)) cnt++; });
+  $('gcnt_' + si).innerText = cnt + '/' + m.items.length;
+}
+function goalToggleAll(ii, checked) {
+  var m = curMenu();
+  currentStudents.forEach(function(name) { goalEdits[name + '||' + m.items[ii].id] = checked; });
+  renderGoalTable();
+}
+function submitGoals() {
+  var room = $('roomSelect').value;
+  var changes = Object.keys(goalEdits).map(function(k) { var p = k.split('||'); return { name: p[0], item: p[1], passed: goalEdits[k] }; });
+  if (!changes.length) return alert('ยังไม่มีการเปลี่ยนแปลง');
+  var d = getRecordDate();
+  if (d !== todayStr() && !confirm('ยืนยันบันทึกย้อนหลังเป็น ' + formatThaiDateLabel(d) + ' ?')) return;
+  setStatus('⏳ กำลังบันทึกเป้าหมาย...');
+  callApi('saveGoals', [{ room: room, date: d, changes: changes }]).then(function(res) {
+    if (res && res.success) { setStatus('✅ บันทึกสำเร็จ ' + res.count + ' รายการ', 3500); loadGoalData(); }
+    else { setStatus(''); alert((res && res.error) || 'บันทึกไม่สำเร็จ'); }
+  }).catch(function(e) { setStatus(''); alert(errMsg(e)); });
+}
+
+// ===== ท่องพรีเมียม =====
+var premRoster = [], premLatest = {};
+function loadPremium() {
+  var body = $('premiumBody');
+  body.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-purple-700 italic">⏳ กำลังโหลด...</td></tr>';
+  var rs = $('premAddRoom');
+  if (!rs.options.length) { rs.innerHTML = ROOM_ORDER.map(function(r) { return '<option value="' + esc(r) + '">' + esc(r) + '</option>'; }).join(''); onPremRoomChange(); }
+  Promise.all([callApi('getPremiumRoster', []), callApi('getPremiumLatest', [])]).then(function(res) {
+    premRoster = res[0] || []; premLatest = res[1] || {}; renderPremium();
+  }).catch(function(e) { body.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-red-500">' + esc(errMsg(e)) + '</td></tr>'; });
+}
+function onPremRoomChange() {
+  var list = getStudentsOf($('premAddRoom').value) || [];
+  $('premAddStudent').innerHTML = list.map(function(n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+}
+function surahOptionsHtml(sel) {
+  return SURAHS_DATA.map(function(s, i) {
+    return '<option value="' + (i + 1) + '"' + ((i + 1) === sel ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s[0]) + ' (' + s[2] + ' อายัต)</option>';
+  }).join('');
+}
+function renderPremium() {
+  var body = $('premiumBody');
+  if (!premRoster.length) { body.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">ยังไม่มีนักเรียน</td></tr>'; return; }
+  body.innerHTML = '';
+  premRoster.forEach(function(r, idx) {
+    var lt = premLatest[r.name], sel = lt ? lt.no : 1;
+    var hint = lt ? ('ล่าสุด: ซ.' + lt.no + ' ' + esc(lt.name) + ' อ.' + lt.ayah + (lt.done ? ' ✓' : '') + ' (' + lt.got + '/37)') : 'ยังไม่เคยบันทึก';
+    var tr = document.createElement('tr');
+    tr.className = idx % 2 === 0 ? 'bg-white' : 'bg-purple-50/40';
+    tr.innerHTML =
+      '<td class="py-2 px-2 text-center text-xs">' + (idx + 1) + '</td>' +
+      '<td class="py-2 px-3 font-semibold">' + esc(r.name) + ' <span class="text-[10px] text-slate-400">(' + esc(r.room) + ')</span><div class="text-[10px] text-purple-600">' + hint + '</div></td>' +
+      '<td class="py-2 px-2"><select id="psurah_' + idx + '" onchange="onPremSurahChange(' + idx + ')" class="w-full bg-slate-100 border rounded px-1 py-1 text-xs">' + surahOptionsHtml(sel) + '</select></td>' +
+      '<td class="py-2 px-2 text-center"><input type="number" id="payah_' + idx + '" min="1" class="w-16 text-center border rounded px-1 py-1 text-xs font-bold"></td>' +
+      '<td class="py-2 px-2 text-center"><input type="checkbox" id="pdone_' + idx + '" class="w-5 h-5 accent-purple-600"></td>' +
+      '<td class="py-2 px-2 text-center"><button onclick="removePremiumStudent(' + idx + ')">🗑️</button></td>';
+    body.appendChild(tr);
+    onPremSurahChange(idx);
+  });
+}
+function onPremSurahChange(idx) {
+  var no = Number($('psurah_' + idx).value), mx = SURAHS_DATA[no - 1] ? SURAHS_DATA[no - 1][2] : '', el = $('payah_' + idx);
+  if (el) { el.max = mx; el.placeholder = '1-' + mx; }
+}
+function addPremiumStudent() {
+  var room = $('premAddRoom').value, name = $('premAddStudent').value;
+  if (!room || !name) return;
+  callApi('addPremiumStudent', [room, name]).then(function(r) { if (r && r.success) loadPremium(); else alert((r && r.error) || 'ไม่สำเร็จ'); });
+}
+function removePremiumStudent(idx) {
+  var r = premRoster[idx];
+  if (!r || !confirm('นำ "' + r.name + '" ออก?')) return;
+  callApi('removePremiumStudent', [r.name]).then(function(res) { if (res && res.success) loadPremium(); else alert((res && res.error) || 'ไม่สำเร็จ'); });
+}
+function submitPremium() {
+  var records = [];
+  premRoster.forEach(function(r, idx) {
+    var ay = $('payah_' + idx).value;
+    if (ay) records.push({ name: r.name, surah: $('psurah_' + idx).value, ayah: ay, done: $('pdone_' + idx).checked });
+  });
+  if (!records.length) return alert('กรุณากรอกอายัตอย่างน้อย 1 คน');
+  var d = getRecordDate();
+  if (d !== todayStr() && !confirm('ยืนยันบันทึกย้อนหลังเป็น ' + formatThaiDateLabel(d) + ' ?')) return;
+  setStatus('⏳ กำลังบันทึก...');
+  callApi('submitPremium', [{ date: d, records: records }]).then(function(res) {
+    if (res && res.success) { setStatus('✅ บันทึกสำเร็จ ' + res.count + ' รายการ', 3500); loadPremium(); }
+    else { setStatus(''); alert((res && res.error) || 'ไม่สำเร็จ'); }
+  }).catch(function(e) { setStatus(''); alert(errMsg(e)); });
+}
+
+function setStatus(t, ms) { var el = $('saveStatus'); el.innerText = t; if (ms) setTimeout(function() { el.innerText = ''; }, ms); }
+function submitForm() {
+  var room = $('roomSelect').value;
+  if (!room) return alert('กรุณาเลือกห้องเรียนก่อน');
+  if (isPremium) return submitPremium();
+  if (mode === 'goal' && !isJoint(room)) return submitGoals();
+  var records = [];
+  currentStudents.forEach(function(name, idx) {
+    var t = $('type_' + idx), p = $('page_' + idx), c = $('pass_' + idx);
+    if (t && p && p.value) records.push({ name: name, type: t.value, page: p.value, passed: c ? c.checked : false });
+  });
+  if (!records.length) return alert('กรุณาระบุหน้าที่อ่านอย่างน้อย 1 คน');
+  var d = getRecordDate();
+  if (d !== todayStr() && !confirm('ยืนยันบันทึกย้อนหลังเป็น ' + formatThaiDateLabel(d) + ' ?')) return;
+  setStatus('⏳ กำลังบันทึก...');
+  callApi('submitResults', [{ room: room, date: d, records: records }]).then(function(res) {
+    if (res.success) { setStatus('✅ บันทึกสำเร็จ ' + res.count + ' รายการ', 3500); loadHints(room, currentStudents, false); }
+    else { setStatus(''); alert('ผิดพลาด: ' + res.error); }
+  }).catch(function(e) { setStatus(''); alert(errMsg(e)); });
+}
+
+// ===== Top Readers =====
+function loadLeaderboard() {
+  var c = $('leaderboardContainer');
+  c.innerHTML = '<div class="text-center text-slate-400 py-8 col-span-2">กำลังโหลด...</div>';
+  callApi('getTopReadersData', []).then(function(list) {
+    c.innerHTML = '';
+    if (!list || !list.length) { c.innerHTML = '<div class="text-center text-slate-400 py-8 col-span-2">ยังไม่มีข้อมูล</div>'; return; }
+    list.forEach(function(it, i) {
+      var cls = i === 0 ? 'bg-amber-100 border-amber-300' : i === 1 ? 'bg-slate-200 border-slate-300' : i === 2 ? 'bg-amber-700/10 border-amber-200' : 'bg-slate-50';
+      var div = document.createElement('div');
+      div.className = 'p-3.5 rounded-xl border flex items-center justify-between ' + cls;
+      div.innerHTML = '<div class="flex items-center space-x-3"><span class="text-lg font-black w-7 text-center">' + (i + 1) + '</span><div><div class="font-bold text-sm">' + esc(it.name) + '</div><div class="text-[11px] opacity-75">ห้อง ' + esc(it.room) + ' | ' + esc(it.latestType) + ' หน้า ' + it.latestPage + '</div></div></div><div class="text-right"><div class="text-base font-bold text-emerald-700">' + it.progressPct + '%</div><div class="text-[11px] opacity-75">' + it.count + ' ครั้ง</div></div>';
+      c.appendChild(div);
+    });
+  }).catch(function(e) { c.innerHTML = '<div class="text-center text-red-500 py-8 col-span-2">' + esc(errMsg(e)) + '</div>'; });
+}
+
+// ===== ภาพรวม =====
+var schoolStats = null, ovKind = 'read';
+function loadSchoolOverview() {
+  var c = $('statsContainer');
+  c.innerHTML = '<div class="text-center text-slate-400 py-8">⏳ กำลังคำนวณสถิติ...</div>';
+  callApi('getSchoolStats', []).then(function(r) { schoolStats = r; renderStats(); })
+    .catch(function(e) { c.innerHTML = '<div class="text-center text-red-500 py-8">' + esc(errMsg(e)) + '</div>'; });
+}
+function setOverview(k) {
+  ovKind = k;
+  $('ov-read').className = 'px-3 py-2 rounded-lg text-xs md:text-sm font-bold ' + (k === 'read' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700');
+  $('ov-goal').className = 'px-3 py-2 rounded-lg text-xs md:text-sm font-bold ' + (k === 'goal' ? 'bg-sky-600 text-white' : 'bg-slate-200 text-slate-700');
+  renderStats();
+}
+function renderStats() {
+  var c = $('statsContainer');
+  if (!schoolStats) return;
+  c.innerHTML = '<div class="text-xs text-slate-500">ปีการศึกษา ' + schoolStats.acYear + '</div>' + (schoolStats[ovKind] || []).map(function(s) {
+    var th = s.headers.map(function(h, i) { return '<th class="p-2 border ' + (i ? 'text-center' : 'text-left') + '">' + esc(h) + '</th>'; }).join('');
+    var tr = s.rows.length ? s.rows.map(function(r) {
+      return '<tr>' + r.map(function(v, i) { return '<td class="p-2 border ' + (i ? 'text-center' : 'text-left') + '">' + esc(v) + '</td>'; }).join('') + '</tr>';
+    }).join('') : '<tr><td class="p-3 text-center text-slate-400" colspan="' + s.headers.length + '">ไม่มีข้อมูล</td></tr>';
+    return '<div class="bg-white rounded-xl shadow-sm border p-3"><h3 class="font-bold text-sm mb-2">' + esc(s.title) + '</h3><div class="overflow-x-auto max-h-96 overflow-y-auto"><table class="w-full text-xs border"><thead class="bg-slate-100 font-bold sticky top-0"><tr>' + th + '</tr></thead><tbody>' + tr + '</tbody></table></div></div>';
+  }).join('');
+}
+function openOverallSheet() {
+  callApi('getOverallSheetUrl', [ovKind === 'goal' ? 'goal' : 'dev']).then(function(u) { if (u) window.open(u, '_blank'); });
+}
+
+// ===== Portfolio =====
+function setPortfolioView(v) {
+  document.querySelectorAll('.pfview-btn').forEach(function(b) { b.classList.remove('bg-emerald-600','text-white'); b.classList.add('bg-slate-100','text-slate-600'); });
+  var a = $('pfview-' + v);
+  if (a) { a.classList.add('bg-emerald-600','text-white'); a.classList.remove('bg-slate-100','text-slate-600'); }
+  renderPortfolioTable(v);
+}
+function renderPortfolioTable(view) {
+  if (!lastPortfolioData) return;
+  var thead = $('pfTableHeadRow'), tbody = $('pfHistoryBody'); tbody.innerHTML = '';
+  function pc(p) { return p ? '<td class="p-2 border text-center font-bold text-emerald-700">✓</td>' : '<td class="p-2 border text-center text-slate-300">—</td>'; }
+  function th(a) { return a.map(function(x) { return '<th class="p-2 border">' + x + '</th>'; }).join(''); }
+  if (view === 'year' || view === 'month') {
+    var y = view === 'year';
+    thead.innerHTML = th([y ? 'ปีการศึกษา' : 'เดือน', 'ระดับสูงสุด', 'หน้า', '%', 'ผ่าน']);
+    ((y ? lastPortfolioData.byAcademicYear : lastPortfolioData.byMonth) || []).forEach(function(h) {
+      var tr = document.createElement('tr'); tr.className = h.passed ? 'bg-emerald-50' : '';
+      tr.innerHTML = '<td class="p-2 border">' + esc(h.label) + '</td><td class="p-2 border">' + esc(h.type) + '</td><td class="p-2 border">' + h.pageStr + '</td><td class="p-2 border font-bold text-emerald-700">' + h.pct + '%</td>' + pc(h.passed);
+      tbody.appendChild(tr);
+    });
+  } else {
+    thead.innerHTML = th(['วันที่', 'ห้อง', 'ประเภท', 'หน้า', '%', 'ผ่าน']);
+    (lastPortfolioData.history || []).forEach(function(h) {
+      var tr = document.createElement('tr'); tr.className = h.passed ? 'bg-emerald-50' : '';
+      tr.innerHTML = '<td class="p-2 border">' + h.date + '</td><td class="p-2 border">' + esc(h.room) + '</td><td class="p-2 border">' + esc(h.type) + '</td><td class="p-2 border">' + h.pageStr + '</td><td class="p-2 border font-bold text-emerald-700">' + h.pct + '%</td>' + pc(h.passed);
+      tbody.appendChild(tr);
+    });
+  }
+}
+function renderPortfolioGoals(g) {
+  var box = $('pfGoalBox'), pe = $('pfGoalPct');
+  if (!g) { box.classList.add('hidden'); pe.innerText = '-'; return; }
+  box.classList.remove('hidden'); pe.innerText = g.pct + '%';
+  $('pfGoalYear').innerText = '(ห้อง ' + g.room + ' ปี ' + g.acYear + ')';
+  var body = $('pfGoalBody'); body.innerHTML = '';
+  g.groups.forEach(function(x) {
+    var tr = document.createElement('tr'); tr.className = x.passed >= x.total && x.total ? 'bg-emerald-50' : '';
+    tr.innerHTML = '<td class="p-2 border">' + esc(x.title) + '</td><td class="p-2 border text-center font-bold text-emerald-700">' + x.passed + '</td><td class="p-2 border text-center">' + x.total + '</td>';
+    body.appendChild(tr);
+  });
+}
+function searchPortfolio() {
+  var name = $('searchStudentName').value;
+  if (!name) return alert('กรุณากรอกชื่อนักเรียน');
+  callApi('getStudentPortfolioData', [name]).then(function(data) {
+    if (!data) return alert('ไม่พบข้อมูลนักเรียนคนนี้');
+    $('portfolioCard').classList.remove('hidden');
+    var t = new Date();
+    $('pfPrintDate').innerText = 'พิมพ์เมื่อ ' + t.getDate() + ' ' + MTH[t.getMonth()] + ' ' + (t.getFullYear() + 543);
+    $('pfName').innerText = data.studentName;
+    $('pfRoom').innerText = 'ห้อง: ' + data.latestRoom;
+    $('pfLevel').innerText = data.latestType === '-' ? '-' : (data.latestType + ' หน้า ' + data.latestPageStr + (data.latestPassed ? ' ✓' : ''));
+    $('pfSessions').innerText = data.totalSessions + ' ครั้ง';
+    $('pfProgress').innerText = data.overallProgress + '%';
+    lastPortfolioData = data;
+    setPortfolioView('all');
+    renderPortfolioGoals(data.goals);
+  }).catch(function(e) { alert(errMsg(e)); });
+}
+</script>
+</body>
+</html>

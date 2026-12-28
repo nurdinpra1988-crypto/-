@@ -1,0 +1,99 @@
+<resources>
+    <string name="app_name">บันทึกการอ่าน</string>
+    <string name="school_subtitle">โรงเรียนบ้านจะแนะ</string>
+    <string name="app_header_title">ติดตามการอ่านอัลกุรอาน</string>
+    <string name="app_logo_desc">ตราสัญลักษณ์โรงเรียนบ้านจะแนะ</string>
+
+    <!-- Tabs -->
+    <string name="tab_record">บันทึก</string>
+    <string name="tab_leaderboard">ยอดเยี่ยม</string>
+    <string name="tab_overview">ภาพรวม</string>
+    <string name="tab_portfolio">Portfolio</string>
+
+    <!-- Header & Settings -->
+    <string name="action_settings">ตั้งค่า URL</string>
+    <string name="action_open_sheet">เปิด Sheet</string>
+    <string name="action_open_goal_sheet">ชีตเป้าหมาย</string>
+    <string name="action_open_premium_sheet">ชีตพรีเมียม</string>
+    <string name="action_open_overall_sheet">ชีตรวม</string>
+    <string name="action_refresh">อัปเดต</string>
+    <string name="action_cancel">ยกเลิก</string>
+    <string name="action_confirm">ยืนยัน</string>
+    <string name="action_save_connect">บันทึกและเชื่อมต่อ</string>
+    <string name="action_delete">ลบ</string>
+    <string name="action_rename">เปลี่ยนชื่อ</string>
+    <string name="action_add">เพิ่ม</string>
+    <string name="action_add_all">ทั้งห้อง</string>
+    <string name="action_search">ค้นหา</string>
+    <string name="action_print">พิมพ์ / PDF</string>
+    <string name="action_today">วันนี้</string>
+
+    <!-- Setup Modal -->
+    <string name="setup_title">ตั้งค่าการเชื่อมต่อ Google Sheet</string>
+    <string name="setup_description">วาง URL ของ Web App จาก Google Apps Script (ที่ Deploy แบบ Everyone/ทุกคน) ระบบจะจำไว้ในเครื่องนี้โดยอัตโนมัติ</string>
+    <string name="setup_url_placeholder">https://script.google.com/macros/s/…/exec</string>
+    <string name="setup_tip">หมายเหตุ: ต้องวางไฟล์ Api.gs ในโปรเจกต์ Apps Script และ Deploy เป็น New version ก่อนใช้งาน</string>
+    <string name="setup_invalid_url">กรุณาวาง URL ของ Google Apps Script Web App (https://script.google.com/…) ที่ถูกต้อง</string>
+
+    <!-- Record Tab -->
+    <string name="select_room">เลือกชั้นเรียน</string>
+    <string name="select_room_placeholder">-- เลือกห้องเรียน --</string>
+    <string name="new_joint_room">ห้องร่วม</string>
+    <string name="date_label">วันที่</string>
+    <string name="mode_read">บันทึกการอ่าน</string>
+    <string name="mode_goal">เป้าหมาย</string>
+    <string name="save_read">บันทึกผลการอ่าน</string>
+    <string name="save_goal">บันทึกเป้าหมาย</string>
+    <string name="save_premium">บันทึกการท่องพรีเมียม</string>
+    <string name="select_room_prompt">กรุณาเลือกห้องเรียนเพื่อลงบันทึกข้อมูล</string>
+    <string name="no_students">ไม่พบรายชื่อนักเรียน</string>
+    <string name="label_type">ประเภท</string>
+    <string name="label_page">หน้า</string>
+    <string name="label_passed">ผ่าน</string>
+    <string name="label_never_recorded">ยังไม่เคยบันทึก</string>
+    <string name="label_loading">กำลังโหลด…</string>
+    <string name="retro_confirm_title">ยืนยันบันทึกย้อนหลัง</string>
+
+    <!-- Joint Room -->
+    <string name="joint_title">ห้องร่วม — เพิ่มนักเรียนจากห้องประจำชั้น</string>
+    <string name="joint_create_title">ตั้งชื่อห้องร่วมใหม่</string>
+    <string name="joint_rename_title">เปลี่ยนชื่อห้องร่วม</string>
+    <string name="joint_name_hint">ชื่อห้องร่วม</string>
+    <string name="joint_empty">ยังไม่มีนักเรียนในห้องร่วมนี้</string>
+
+    <!-- Goal Mode -->
+    <string name="select_goal">เลือกเป้าหมาย</string>
+    <string name="goal_no_changes">ยังไม่มีการเปลี่ยนแปลง</string>
+    <string name="goal_auto_badge">คำนวณอัตโนมัติ</string>
+
+    <!-- Premium Mode -->
+    <string name="premium_title">ชั้นเรียนท่องพรีเมียม</string>
+    <string name="premium_subtitle">เป้าหมาย: อัน-นาส → อัน-นะบะอ์ (37 สูเราะฮฺ)</string>
+    <string name="premium_add_btn">เพิ่มเข้าชั้นพรีเมียม</string>
+    <string name="premium_label_surah">ซูเราะห์</string>
+    <string name="premium_label_ayah">อายัต</string>
+    <string name="premium_label_done">จบ</string>
+
+    <!-- Leaderboard -->
+    <string name="leaderboard_title">นักเรียนยอดเยี่ยม (Top Readers)</string>
+    <string name="leaderboard_empty">ยังไม่มีข้อมูล</string>
+
+    <!-- Overview -->
+    <string name="overview_read">การอ่าน</string>
+    <string name="overview_goal">เป้าหมาย</string>
+    <string name="overview_empty">ไม่มีข้อมูล</string>
+
+    <!-- Portfolio -->
+    <string name="portfolio_search_title">ค้นหา Portfolio รายบุคคล</string>
+    <string name="portfolio_search_hint">พิมพ์ชื่อ-นามสกุลนักเรียน…</string>
+    <string name="portfolio_not_found">ไม่พบข้อมูลนักเรียนคนนี้</string>
+    <string name="portfolio_latest_level">ระดับล่าสุด</string>
+    <string name="portfolio_sessions">จำนวนครั้ง</string>
+    <string name="portfolio_progress">% ก้าวหน้า</string>
+    <string name="portfolio_goal">เป้าหมาย</string>
+    <string name="portfolio_view_all">ทั้งหมด</string>
+    <string name="portfolio_view_year">รายปี</string>
+    <string name="portfolio_view_month">รายเดือน</string>
+    <string name="portfolio_goals_section">เป้าหมายอิสลามศึกษา</string>
+    <string name="portfolio_empty_prompt">ค้นหาชื่อนักเรียนเพื่อดูประวัติพัฒนาการและพิมพ์รายงาน PDF</string>
+</resources>

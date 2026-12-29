@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "ReadingRecord": {
+      "title": "ReadingRecord",
+      "description": "A single Quran or Qiraati reading session saved by an authenticated teacher for a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the recording teacher." },
+        "room": { "type": "string", "description": "Selected classroom or joint room name." },
+        "homeRoom": { "type": "string", "description": "Student home classroom name." },
+        "date": { "type": "string", "description": "ISO reading date (YYYY-MM-DD)." },
+        "studentName": { "type": "string", "description": "Full student name." },
+        "type": { "type": "string", "description": "Reading book or level label." },
+        "page": { "type": "integer", "description": "Recorded page number (1..1000)." },
+        "passed": { "type": "boolean", "description": "Whether the student passed this page." },
+        "sheetSynced": { "type": "boolean", "description": "Whether this record has been synced to the school Google Sheet." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "room", "homeRoom", "date", "studentName", "type", "page", "passed", "sheetSynced", "createdAt", "updatedAt"]
+    },
+    "GoalRecord": {
+      "title": "GoalRecord",
+      "description": "A teacher goal evaluation entry for a student saved under the teacher's UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the recording teacher." },
+        "room": { "type": "string", "description": "Classroom name." },
+        "date": { "type": "string", "description": "ISO evaluation date (YYYY-MM-DD)." },
+        "studentName": { "type": "string", "description": "Full student name." },
+        "itemId": { "type": "string", "description": "Goal item identifier." },
+        "passed": { "type": "boolean", "description": "Whether the goal item was passed." },
+        "sheetSynced": { "type": "boolean", "description": "Whether synced to the school Google Sheet." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "room", "date", "studentName", "itemId", "passed", "sheetSynced", "createdAt", "updatedAt"]
+    },
+    "PremiumRecord": {
+      "title": "PremiumRecord",
+      "description": "A Premium memorization record (surah and ayah) saved under the teacher's UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the recording teacher." },
+        "date": { "type": "string", "description": "ISO recording date (YYYY-MM-DD)." },
+        "studentName": { "type": "string", "description": "Full student name." },
+        "surahNo": { "type": "integer", "description": "Surah number (1..114)." },
+        "ayah": { "type": "integer", "description": "Ayah number (1..300)." },
+        "done": { "type": "boolean", "description": "Whether the surah memorization is complete." },
+        "sheetSynced": { "type": "boolean", "description": "Whether synced to the school Google Sheet." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "date", "studentName", "surahNo", "ayah", "done", "sheetSynced", "createdAt", "updatedAt"]
+    },
+    "ThaiReadingRecord": {
+      "title": "ThaiReadingRecord",
+      "description": "A Thai reading progress record (เล่ม 1-4 max 45 pages, หนังสือ max 200 pages) saved under the teacher's UID directly in Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the recording teacher." },
+        "room": { "type": "string", "description": "Classroom name." },
+        "date": { "type": "string", "description": "ISO reading date (YYYY-MM-DD)." },
+        "studentName": { "type": "string", "description": "Full student name." },
+        "bookType": { "type": "string", "description": "Thai book label: เล่ม 1, เล่ม 2, เล่ม 3, เล่ม 4, or หนังสือ." },
+        "page": { "type": "integer", "description": "Recorded page number (1..45 for เล่ม 1-4, 1..200 for หนังสือ)." },
+        "passed": { "type": "boolean", "description": "Whether the student passed this page." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "room", "date", "studentName", "bookType", "page", "passed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/reading_records/{recordId}": {
+      "schema": { "$ref": "#/entities/ReadingRecord" },
+      "description": "Per-teacher isolated daily Quran/Qiraati reading records for high-concurrency saves."
+    },
+    "/users/{userId}/goal_records/{recordId}": {
+      "schema": { "$ref": "#/entities/GoalRecord" },
+      "description": "Per-teacher isolated goal evaluation records."
+    },
+    "/users/{userId}/premium_records/{recordId}": {
+      "schema": { "$ref": "#/entities/PremiumRecord" },
+      "description": "Per-teacher isolated premium memorization records."
+    },
+    "/users/{userId}/thai_reading_records/{recordId}": {
+      "schema": { "$ref": "#/entities/ThaiReadingRecord" },
+      "description": "Per-teacher isolated Thai reading progress records (เล่ม 1-4 and หนังสือ)."
+    }
+  }
+}

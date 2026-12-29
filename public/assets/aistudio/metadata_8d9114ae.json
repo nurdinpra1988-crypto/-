@@ -1,0 +1,6 @@
+{
+  "name": "บันทึกการอ่าน",
+  "description": "ระบบติดตามพัฒนาการการอ่านอัลกุรอาน/กีรออาตี และเป้าหมายอิสลามศึกษา โรงเรียนบ้านจะแนะ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

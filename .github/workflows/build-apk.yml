@@ -37,10 +37,14 @@ jobs:
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ] && [ -s debug.keystore.base64 ]; then
-              tr -d '\r\n\t ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+              tr -d '\r\n\t ' < debug.keystore.base64 | base64 -d > debug.keystore || {
+                echo "::error::debug.keystore.base64 could not be decoded! Check that the full string was pasted without missing characters."
+                exit 1
+              }
             fi
           fi
           if [ ! -s debug.keystore ]; then
+            echo "::warning::debug.keystore.base64 not found; generating a temporary debug keystore (Google Sign-In requires registering this SHA-1 in Firebase Console)."
             rm -f debug.keystore
             keytool -genkeypair -noprompt \
               -keystore debug.keystore \
@@ -52,6 +56,8 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          echo "=== Signing Key Fingerprints ==="
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
 
       - name: Prepare google-services.json
         env:

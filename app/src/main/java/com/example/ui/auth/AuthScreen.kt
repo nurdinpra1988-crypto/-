@@ -3,7 +3,10 @@ package com.example.ui.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import java.security.MessageDigest
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,17 +14,22 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudDone
@@ -78,6 +86,40 @@ private tailrec fun Context?.findActivity(): Activity? =
     is ContextWrapper -> baseContext.findActivity()
     else -> null
   }
+
+@Suppress("DEPRECATION")
+private fun getAppSha1(context: Context): String? {
+  return try {
+    val pkgInfo =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        context.packageManager.getPackageInfo(
+          context.packageName,
+          PackageManager.GET_SIGNING_CERTIFICATES,
+        )
+      } else {
+        context.packageManager.getPackageInfo(
+          context.packageName,
+          PackageManager.GET_SIGNATURES,
+        )
+      }
+    val sigBytes =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = pkgInfo.signingInfo
+        when {
+          info == null -> null
+          info.hasMultipleSigners() -> info.apkContentsSigners.firstOrNull()?.toByteArray()
+          else -> info.signingCertificateHistory.firstOrNull()?.toByteArray()
+        }
+      } else {
+        pkgInfo.signatures?.firstOrNull()?.toByteArray()
+      }
+    if (sigBytes == null) return null
+    val digest = MessageDigest.getInstance("SHA-1").digest(sigBytes)
+    digest.joinToString(":") { "%02X".format(it) }
+  } catch (_: Exception) {
+    null
+  }
+}
 
 fun attemptAutoSignIn(
   context: Context,
@@ -159,7 +201,12 @@ fun onGoogleSignInClicked(
       }
     } catch (e: GetCredentialCancellationException) {
       Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-      onAuthCancelled()
+      val detail = e.message.orEmpty()
+      if (detail.isNotBlank() && !detail.contains("cancelled by the user", ignoreCase = true)) {
+        onAuthError("Google Sign-In ไม่สำเร็จ: $detail")
+      } else {
+        onAuthCancelled()
+      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
@@ -217,8 +264,17 @@ fun AuthScreen(
     )
   }
 
+  val scrollState = rememberScrollState()
+  val appSha1 = remember(context) { getAppSha1(context) }
+
   Box(
-    modifier = modifier.fillMaxSize().background(bgBrush).safeDrawingPadding().padding(24.dp),
+    modifier =
+      modifier
+        .fillMaxSize()
+        .background(bgBrush)
+        .safeDrawingPadding()
+        .verticalScroll(scrollState)
+        .padding(20.dp),
     contentAlignment = Alignment.Center,
   ) {
     Surface(
@@ -230,32 +286,34 @@ fun AuthScreen(
       modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp),
     ) {
       Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = Color(0xFF065F46).copy(alpha = if (dark) 0.45f else 0.1f),
-          modifier = Modifier.size(92.dp),
+          shape = RoundedCornerShape(18.dp),
+          color = Color.White,
+          shadowElevation = 2.dp,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+          modifier = Modifier.size(86.dp),
         ) {
           Image(
             painter = painterResource(R.drawable.ic_school_logo),
             contentDescription = stringResource(R.string.app_logo_desc),
-            modifier = Modifier.padding(10.dp).clip(RoundedCornerShape(14.dp)),
+            modifier = Modifier.padding(4.dp).clip(RoundedCornerShape(14.dp)),
           )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-          text = stringResource(R.string.app_header_title),
-          style = MaterialTheme.typography.headlineSmall,
+          text = "บันทึกการอ่าน\nอัลกุรอาน & ภาษาไทย",
+          style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.onSurface,
           textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         Text(
           text = stringResource(R.string.school_subtitle),
@@ -336,37 +394,46 @@ fun AuthScreen(
                 errorMessage = msg
               },
               scope = scope,
-              onAuthCancelled = { isLoading = false },
+              onAuthCancelled = {
+                isLoading = false
+                errorMessage = "ไม่สามารถเปิดหน้าต่างเข้าสู่ระบบ Google ได้ กรุณาลองอีกครั้งหรือตรวจสอบค่า SHA-1 ด้านล่างใน Firebase Console"
+              },
             )
           },
           enabled = !isLoading,
           shape = RoundedCornerShape(14.dp),
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
           colors =
             ButtonDefaults.buttonColors(
               containerColor = MaterialTheme.colorScheme.primary,
               contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
-          modifier = Modifier.fillMaxWidth().height(52.dp).testTag("google_sign_in_button"),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("google_sign_in_button"),
         ) {
           if (isLoading) {
             CircularProgressIndicator(
-              modifier = Modifier.size(22.dp),
+              modifier = Modifier.size(20.dp),
               color = MaterialTheme.colorScheme.onPrimary,
               strokeWidth = 2.5.dp,
             )
             Spacer(modifier = Modifier.width(10.dp))
-            Text(text = "กำลังเข้าสู่ระบบ…", style = MaterialTheme.typography.labelLarge)
+            Text(
+              text = "กำลังเข้าสู่ระบบ…",
+              style = MaterialTheme.typography.labelLarge,
+              textAlign = TextAlign.Center,
+            )
           } else {
             Icon(
               imageVector = Icons.Rounded.AccountCircle,
               contentDescription = null,
               modifier = Modifier.size(22.dp),
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = "เข้าสู่ระบบด้วย Google",
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
+              textAlign = TextAlign.Center,
             )
           }
         }
@@ -379,6 +446,18 @@ fun AuthScreen(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
         )
+
+        if (!appSha1.isNullOrBlank()) {
+          Spacer(modifier = Modifier.height(12.dp))
+          SelectionContainer {
+            Text(
+              text = "SHA-1: $appSha1",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+              textAlign = TextAlign.Center,
+            )
+          }
+        }
       }
     }
   }

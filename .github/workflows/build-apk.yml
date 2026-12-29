@@ -34,6 +34,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ] && [ -s debug.keystore.base64 ]; then
@@ -41,20 +43,16 @@ jobs:
                 echo "::error::debug.keystore.base64 could not be decoded! Check that the full string was pasted without missing characters."
                 exit 1
               }
+            elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+              printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > debug.keystore || {
+                echo "::error::Secret DEBUG_KEYSTORE_BASE64 could not be decoded! Copy the full contents of root debug.keystore.base64 (not app/debug.keystore.base64)."
+                exit 1
+              }
             fi
           fi
           if [ ! -s debug.keystore ]; then
-            echo "::warning::debug.keystore.base64 not found; generating a temporary debug keystore (Google Sign-In requires registering this SHA-1 in Firebase Console)."
-            rm -f debug.keystore
-            keytool -genkeypair -noprompt \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            echo "::error::Missing debug.keystore! Add a GitHub repository secret named DEBUG_KEYSTORE_BASE64 with the full contents of root debug.keystore.base64."
+            exit 1
           fi
           echo "=== Signing Key Fingerprints ==="
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
